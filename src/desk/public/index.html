@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AirCue · 区域播出编排台</title>
+  <link rel="stylesheet" href="/desk.css">
+</head>
+<body>
+  <header class="masthead">
+    <div><h1>AirCue</h1><p>区域播出编排台</p></div>
+    <label>值班区域 <select id="region"></select></label>
+  </header>
+  <main>
+    <p id="error" role="alert" hidden></p>
+    <p id="message" role="status" hidden></p>
+    <section class="panel" aria-labelledby="draft-title">
+      <div class="section-head"><h2 id="draft-title">草稿节目带</h2><button id="publish" type="button">签发全区节目单</button></div>
+      <div id="conflicts" aria-live="polite"></div>
+      <div id="timeline" class="timeline"></div>
+      <div id="draft-table"></div>
+      <details open>
+        <summary>编辑节目</summary>
+        <form id="slot">
+          <label>现有草稿 <select id="edit-slot"><option value="">新节目</option></select></label>
+          <label>节目编号 <input name="id" required maxlength="50" pattern="[a-zA-Z0-9_\-]+"></label>
+          <label>节目名称 <input name="title" required></label>
+          <label>节目区域 <select name="region" data-regions></select></label>
+          <label>本地日期 <input name="date" type="date" required></label>
+          <label>本地时刻 <input name="time" type="time" required></label>
+          <label>时长（分钟） <input name="minutes" type="number" min="1" max="360" value="20" required></label>
+          <label>替换联播 <select name="replaces" id="replaces"></select></label>
+          <button>保存并预览</button>
+        </form>
+      </details>
+      <details>
+        <summary>插入公告</summary>
+        <form id="notice">
+          <label>公告编号 <input name="id" required></label>
+          <label>公告标题 <input name="title" required></label>
+          <label>公告区域 <select name="region" data-regions></select></label>
+          <label>UTC 开始 <input name="start" type="datetime-local" required></label>
+          <label>UTC 结束 <input name="end" type="datetime-local" required></label>
+          <label class="check"><input name="publish" type="checkbox"> 保存后直接签发</label>
+          <button>提交公告</button>
+        </form>
+      </details>
+    </section>
+    <section class="panel" aria-labelledby="replay-title">
+      <div class="section-head"><h2 id="replay-title">实播对账与回放</h2>
+        <div class="filters">
+          <label>签发版本 <select id="version"></select></label>
+          <label>凭证序号截点 <input id="through" type="number" min="0" step="1" placeholder="最新"></label>
+        </div>
+      </div>
+      <p id="replay-meta"></p>
+      <div id="comparison"></div>
+      <div id="interruptions"></div>
+      <div id="unmatched"></div>
+      <details open>
+        <summary>模拟播出</summary>
+        <form id="simulate">
+          <label>计划片段 <select name="segment" data-segments required></select></label>
+          <label>偏移（分钟） <input name="delay" type="number" value="0" min="-60" max="60" required></label>
+          <label>缩短（分钟） <input name="trim" type="number" min="0" value="0" required></label>
+          <button>生成实播凭证</button>
+        </form>
+      </details>
+      <details>
+        <summary>录入设备凭证</summary>
+        <form id="receipt">
+          <label>凭证编号 <input name="id" required></label>
+          <label>凭证来源 <input name="source" required></label>
+          <label>计划片段 <select name="segment" data-segments></select></label>
+          <label>实播 UTC 开始 <input name="start" type="datetime-local" required></label>
+          <label>实播 UTC 结束 <input name="end" type="datetime-local" required></label>
+          <button>追加凭证</button>
+        </form>
+      </details>
+      <details>
+        <summary>安排原节目补播</summary>
+        <form id="makeup">
+          <label>缺播或部分实播节目 <select name="segment" required></select></label>
+          <label>区域本地日期 <input name="date" type="date" required></label>
+          <label>区域本地时刻 <input name="time" type="time" required></label>
+          <button>签发补播版</button>
+        </form>
+      </details>
+    </section>
+  </main>
+  <script type="module" src="/desk.js"></script>
+</body>
+</html>
