@@ -54,6 +54,16 @@
         </div>
       </div>
       <p id="replay-meta"></p>
+      <details>
+        <summary>本区供播切换（主信号 → 备用）</summary>
+        <form id="handoff">
+          <label>UTC 切换时刻 <input name="at" type="datetime-local" required></label>
+          <label>主信号来源名 <input name="primary" required maxlength="80" placeholder="如 main-recorder"></label>
+          <label>备用信号来源名 <input name="backup" required maxlength="80" placeholder="如 backup-recorder"></label>
+          <button>指定本区切换</button>
+          <button type="button" id="handoff-clear">清除本区切换</button>
+        </form>
+      </details>
       <div id="comparison"></div>
       <div id="interruptions"></div>
       <div id="unmatched"></div>

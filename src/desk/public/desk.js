@@ -110,14 +110,23 @@ async function renderReplay() {
   const playback = await api('/api/replay?' + query);
   if (request !== replayRequest) return;
   element('replay-meta').textContent = playback.version + ' · 签发 ' + playback.issuedAt +
-    ' · 截至凭证 #' + playback.through;
+    ' · 截至凭证 #' + playback.through +
+    (playback.handoff
+      ? ' · 供播切换 ' + new Date(playback.handoff.at).toISOString().slice(0, 19).replace('T', ' ') +
+        ' UTC（主源 ' + playback.handoff.primary + ' → 备源 ' + playback.handoff.backup + '）'
+      : ' · 未指定供播切换');
   const names = { covered: '完整', partial: '部分', missing: '缺播' };
-  const rows = playback.rows.map(row => [
-    row.segment.title, windowLabel(row.segment), node('span', names[row.status], row.status),
-    list(row.missing.map(windowLabel)), list(row.outside.map(windowLabel)),
-    list(row.receipts.map(entry => '#' + entry.sequence + ' ' + entry.id + ' · ' + entry.source + ' · ' + windowLabel(entry)))
-  ]);
-  element('comparison').replaceChildren(table(['计划片段', '计划时间', '覆盖', '缺口', '超出计划', '实播凭证'], rows));
+  const rows = playback.rows.map(row => {
+    const idleCell = node('div', undefined, 'idle');
+    idleCell.append(list((row.idle ?? []).map(windowLabel)));
+    return [
+      row.segment.title, windowLabel(row.segment), node('span', names[row.status], row.status),
+      list(row.missing.map(windowLabel)), list(row.outside.map(windowLabel)), idleCell,
+      list(row.receipts.map(entry => '#' + entry.sequence + ' ' + entry.id + ' · ' + entry.source + ' · ' + windowLabel(entry)))
+    ];
+  });
+  element('comparison').replaceChildren(table(
+    ['计划片段', '计划时间', '覆盖', '缺口', '超出计划', '越界观察（不作证）', '实播凭证'], rows));
   const interrupted = element('interruptions');
   interrupted.replaceChildren();
   if (playback.interrupted.length) interrupted.append(node('p', '公告切入'), list(playback.interrupted.map(item =>
@@ -151,8 +160,17 @@ async function refresh(selectVersion) {
     .filter(item => item.region === '*').map(item => [item.id, item.title])));
   if (!slot.elements.date.value) slot.elements.date.value = desk.sampleDay;
   if (!element('makeup').elements.date.value) element('makeup').elements.date.value = desk.sampleDay;
+  renderHandoff();
   renderDraft();
   await renderReplay();
+}
+
+function renderHandoff() {
+  const form = element('handoff');
+  const current = desk.handoffs?.[region.value];
+  form.elements.at.value = current ? new Date(current.at).toISOString().slice(0, 16) : '';
+  form.elements.primary.value = current ? current.primary : '';
+  form.elements.backup.value = current ? current.backup : '';
 }
 
 function populateSlot() {
@@ -213,7 +231,7 @@ function showError(error) {
 
 element('edit-slot').addEventListener('change', populateSlot);
 element('publish').addEventListener('click', () => mutate('/api/publish', {}, '已签发节目单', true));
-region.addEventListener('change', () => { renderDraft(); renderReplay().catch(showError); });
+region.addEventListener('change', () => { renderHandoff(); renderDraft(); renderReplay().catch(showError); });
 version.addEventListener('change', () => renderReplay().catch(showError));
 through.addEventListener('change', () => renderReplay().catch(showError));
 bind('slot', body => mutate('/api/slot', { ...body, minutes: Number(body.minutes) }, '节目草稿已保存'));
@@ -227,4 +245,10 @@ bind('simulate', body => mutate('/api/simulate', context({
   ...body, delay: Number(body.delay), trim: Number(body.trim)
 }), '实播凭证已生成'));
 bind('makeup', body => mutate('/api/makeup', context(body), '补播版已签发', true));
+bind('handoff', body => mutate('/api/handoff', {
+  region: region.value, at: utc(body.at), primary: body.primary, backup: body.backup
+}, '本区供播切换已指定'));
+element('handoff-clear').addEventListener('click', () => mutate('/api/handoff', {
+  region: region.value, clear: true
+}, '本区供播切换已清除'));
 refresh().catch(showError);

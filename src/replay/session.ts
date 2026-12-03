@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { record } from '../airlog/receipts.ts';
 import type { Entry } from '../airlog/receipts.ts';
 import { compare } from '../reconcile/compare.ts';
+import type { HandoffMap } from '../reconcile/handoff.ts';
 import { laneFor, publish, versionFor } from '../rundown/compile.ts';
 import type { Version } from '../rundown/compile.ts';
 import { requireFact, slotWindow, upsertSlot } from '../schedule/model.ts';
@@ -21,16 +22,19 @@ export function simulate(versions: Version[], entries: Entry[], versionId: strin
   });
 }
 
-export function replay(versions: Version[], entries: Entry[], versionId: string, region: string, through: number) {
+export function replay(versions: Version[], entries: Entry[], versionId: string, region: string,
+  through: number, handoffs: HandoffMap = {}) {
   requireFact(Number.isSafeInteger(through) && through >= 0, '回放截点须为非负整数');
   const version = versionFor(versions, versionId);
-  return { version: version.id, issuedAt: version.issuedAt, through, ...compare(version, region, entries, through) };
+  return { version: version.id, issuedAt: version.issuedAt, through, ...compare(version, region, entries, through, handoffs) };
 }
 
 export function scheduleMakeup(station: Station, draft: Draft, versions: Version[], entries: Entry[],
-  selection: { version: string; region: string; segment: string; date: string; time: string }, now: string) {
+  selection: { version: string; region: string; segment: string; date: string; time: string }, now: string,
+  handoffs: HandoffMap = {}) {
   const origin = versionFor(versions, selection.version);
-  const existing = compare(origin, selection.region, entries).rows.find(row => row.segment.id === selection.segment);
+  const existing = compare(origin, selection.region, entries, Infinity, handoffs)
+    .rows.find(row => row.segment.id === selection.segment);
   requireFact(existing && existing.segment.kind === 'show' && existing.missing.length, '请选择仍有缺口的原节目');
   requireFact(!draft.slots.some(slot => slot.region === selection.region &&
     slot.makeupOf?.version === selection.version && slot.makeupOf.segment === selection.segment), '该切片已有补播安排');

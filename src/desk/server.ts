@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { record } from '../airlog/receipts.ts';
+import { clearHandoff, saveHandoff } from '../reconcile/handoff.ts';
 import { replay, scheduleMakeup, simulate } from '../replay/session.ts';
 import { activateNotice, compile, publish } from '../rundown/compile.ts';
 import { sampleDay, station } from '../schedule/fixture.ts';
@@ -59,23 +60,24 @@ export function createDesk({ file, now = () => new Date().toISOString() }: { fil
           res.end(readFileSync(new URL('./public/' + name, import.meta.url)));
           return;
         }
-        const { draft, versions, entries } = store.read();
+        const { draft, versions, entries, handoffs } = store.read();
         const sequence = entries.at(-1)?.sequence ?? 0;
         if (path === '/api/desk') {
           return reply(res, 200, { station, sampleDay, draft, ...compile(station, draft),
-            versions: versions.map(({ id, issuedAt }) => ({ id, issuedAt })), sequence });
+            versions: versions.map(({ id, issuedAt }) => ({ id, issuedAt })), sequence, handoffs });
         }
         if (path === '/api/replay') {
           const throughParam = query.get('through');
           requireFact(throughParam === null || /^\d+$/.test(throughParam), '回放截点须为非负整数');
           const through = throughParam === null ? sequence : Number(throughParam);
           return reply(res, 200, replay(versions, entries, query.get('version') ?? versions.at(-1)!.id,
-            query.get('region') ?? station.regions[0].id, through));
+            query.get('region') ?? station.regions[0].id, through, handoffs));
         }
       }
-      if (req.method === 'POST' && ['/api/slot', '/api/notice', '/api/publish', '/api/receipt', '/api/simulate', '/api/makeup'].includes(path)) {
+      if (req.method === 'POST' && ['/api/slot', '/api/notice', '/api/publish', '/api/receipt',
+        '/api/simulate', '/api/makeup', '/api/handoff'].includes(path)) {
         const body = await readBody(req);
-        const result = store.update(({ draft, versions, entries }, time) => {
+        const result = store.update(({ draft, versions, entries, handoffs }, time) => {
           switch (path) {
             case '/api/slot': {
               const id = string(body.id);
@@ -105,7 +107,19 @@ export function createDesk({ file, now = () => new Date().toISOString() }: { fil
               return scheduleMakeup(station, draft, versions, entries, {
                 version: string(body.version), region: string(body.region), segment: string(body.segment),
                 date: string(body.date), time: string(body.time)
-              }, time);
+              }, time, handoffs);
+            case '/api/handoff': {
+              const target = string(body.region);
+              if (body.clear === true) {
+                clearHandoff(station, handoffs, target);
+                return { region: target, handoff: null };
+              }
+              saveHandoff(station, handoffs, {
+                region: target, at: number(body.at),
+                primary: string(body.primary), backup: string(body.backup)
+              });
+              return { region: target, handoff: handoffs[target] };
+            }
           }
         });
         return reply(res, 200, result);

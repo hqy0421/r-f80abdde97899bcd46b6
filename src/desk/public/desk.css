@@ -38,5 +38,6 @@ button:disabled { opacity: .5; cursor: default; }
 #error, #message { border: 1px solid currentColor; border-radius: 6px; padding: 10px; margin-bottom: 10px; }
 #error, .missing, #conflicts, #interruptions { color: var(--notice); }
 #message, .covered { color: var(--signal); }
+.idle { color: #b8a9e8; }
 #replay-meta { margin-top: 8px; }
 #interruptions, #unmatched { margin-block: 10px; }
